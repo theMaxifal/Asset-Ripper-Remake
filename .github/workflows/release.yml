@@ -102,9 +102,17 @@ jobs:
             CONTENTS=$(tar -tJf "$FILE" | grep -E "\.(exe|dll|so|dylib|txt)$" | head -5)
             echo "Archive contents:"
             echo "$CONTENTS"
-            if ! echo "$CONTENTS" | grep -q "AssetRipper.GUI.Free"; then
-              echo "::error::AssetRipper.GUI.Free not found in tar"
-              exit 1
+            # On Linux/macOS, the executable has no .exe extension
+            if [[ "${{ matrix.config.runtime }}" == "linux"* || "${{ matrix.config.runtime }}" == "osx"* ]]; then
+              if ! echo "$CONTENTS" | grep -q "AssetRipper.GUI.Free"; then
+                echo "::error::AssetRipper.GUI.Free not found in tar"
+                exit 1
+              fi
+            else
+              if ! echo "$CONTENTS" | grep -q "AssetRipper.GUI.Free.exe"; then
+                echo "::error::AssetRipper.GUI.Free.exe not found in tar"
+                exit 1
+              fi
             fi
           fi
 
