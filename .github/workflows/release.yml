@@ -43,16 +43,16 @@ jobs:
       - name: Create Archive (tar)
         if: ${{ matrix.config.archive == 'tar' }}
         shell: bash
-        working-directory: ./Source/0Bins/AssetRipper.GUI.Free/Release/${{ matrix.config.runtime }}/publish
         run: |
+          PUBDIR="${{ github.workspace }}/Source/0Bins/AssetRipper.GUI.Free/Release/${{ matrix.config.runtime }}/publish"
           TMPDIR="/tmp/assetripper_${{ matrix.config.name }}"
           rm -rf "$TMPDIR"
           mkdir -p "$TMPDIR"
           # Copy all files to temp dir to avoid "file changed as we read it"
-          cp -r . "$TMPDIR/"
+          cp -r "$PUBDIR/"* "$TMPDIR/"
           cd "$TMPDIR"
           tar cvJf "/tmp/AssetRipper_${{ matrix.config.name }}.tar.xz" .
-          mv "/tmp/AssetRipper_${{ matrix.config.name }}.tar.xz" ./Source/0Bins/AssetRipper.GUI.Free/Release/${{ matrix.config.runtime }}/publish/AssetRipper_${{ matrix.config.name }}.tar.xz
+          mv "/tmp/AssetRipper_${{ matrix.config.name }}.tar.xz" "$PUBDIR/AssetRipper_${{ matrix.config.name }}.tar.xz"
 
       - name: Verify Archive
         shell: bash
