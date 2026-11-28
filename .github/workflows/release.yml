@@ -83,7 +83,7 @@ jobs:
               echo "::error::Zip verification failed for $FILE"
               exit 1
             fi
-            CONTENTS=$(unzip -l "$FILE" | grep -E "\.(exe|dll|so|dylib|txt)$" | head -5)
+            CONTENTS=$(unzip -l "$FILE" | tail -n +4 | head -n -2 | awk '{print $NF}')
             echo "Archive contents:"
             echo "$CONTENTS"
             if ! echo "$CONTENTS" | grep -q "AssetRipper.GUI.Free.exe"; then
@@ -99,12 +99,12 @@ jobs:
               echo "::error::Tar verification failed for $FILE"
               exit 1
             fi
-            CONTENTS=$(tar -tJf "$FILE" | grep -E "\.(exe|dll|so|dylib|txt)$" | head -5)
+            CONTENTS=$(tar -tJf "$FILE")
             echo "Archive contents:"
             echo "$CONTENTS"
-            # On Linux/macOS, the executable has no .exe extension
+            # Check for the executable (no extension on Linux/macOS, .exe on Windows)
             if [[ "${{ matrix.config.runtime }}" == "linux"* || "${{ matrix.config.runtime }}" == "osx"* ]]; then
-              if ! echo "$CONTENTS" | grep -q "AssetRipper.GUI.Free"; then
+              if ! echo "$CONTENTS" | grep -q "AssetRipper.GUI.Free$"; then
                 echo "::error::AssetRipper.GUI.Free not found in tar"
                 exit 1
               fi
