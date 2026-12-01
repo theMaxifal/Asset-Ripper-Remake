@@ -1,0 +1,269 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. 2.0.1)'
+        required: true
+        default: '2.0.1'
+
+jobs:
+  build:
+    runs-on: ${{ matrix.config.os }}
+    strategy:
+      matrix:
+        config:
+          - { name: win_x64, os: windows-latest, runtime: win-x64, executable: AssetRipper.GUI.Free.exe, archive: zip }
+          - { name: win_arm64, os: windows-latest, runtime: win-arm64, executable: AssetRipper.GUI.Free.exe, archive: zip }
+          - { name: linux_x64, os: ubuntu-22.04, runtime: linux-x64, executable: AssetRipper.GUI.Free, archive: tar }
+          - { name: linux_arm64, os: ubuntu-22.04-arm, runtime: linux-arm64, executable: AssetRipper.GUI.Free, archive: tar }
+          - { name: mac_x64, os: macos-15, runtime: osx-x64, executable: AssetRipper.GUI.Free, archive: tar }
+          - { name: mac_arm64, os: macos-15, runtime: osx-arm64, executable: AssetRipper.GUI.Free, archive: tar }
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Publish
+        run: dotnet publish -c Release -r ${{ matrix.config.runtime }}
+        working-directory: ./Source/AssetRipper.GUI.Free/
+
+      - name: Create Archive (zip)
+        if: ${{ matrix.config.archive == 'zip' }}
+        shell: pwsh
+        working-directory: ./Source/0Bins/AssetRipper.GUI.Free/Release/${{ matrix.config.runtime }}/publish
+        run: |
+          Compress-Archive -Path * -DestinationPath AssetRipper_${{ matrix.config.name }}.zip -Force
+
+      - name: Create Archive (tar)
+        if: ${{ matrix.config.archive == 'tar' }}
+        shell: bash
+        run: |
+          PUBDIR="${{ github.workspace }}/Source/0Bins/AssetRipper.GUI.Free/Release/${{ matrix.config.runtime }}/publish"
+          TMPDIR="/tmp/assetripper_${{ matrix.config.name }}"
+          rm -rf "$TMPDIR"
+          mkdir -p "$TMPDIR"
+          # Copy all files to temp dir to avoid "file changed as we read it"
+          cp -r "$PUBDIR/"* "$TMPDIR/"
+          cd "$TMPDIR"
+          tar cvJf "/tmp/AssetRipper_${{ matrix.config.name }}.tar.xz" .
+          mv "/tmp/AssetRipper_${{ matrix.config.name }}.tar.xz" "$PUBDIR/AssetRipper_${{ matrix.config.name }}.tar.xz"
+
+      - name: Verify Archive
+        shell: bash
+        working-directory: ./Source/0Bins/AssetRipper.GUI.Free/Release/${{ matrix.config.runtime }}/publish
+        run: |
+          if [[ "${{ matrix.config.archive }}" == "zip" ]]; then
+            FILE="AssetRipper_${{ matrix.config.name }}.zip"
+          else
+            FILE="AssetRipper_${{ matrix.config.name }}.tar.xz"
+          fi
+
+          # Check file exists and non-empty
+          if [ ! -s "$FILE" ]; then
+            echo "::error::Archive $FILE is empty or missing"
+            exit 1
+          fi
+
+          # Check size > 10MB
+          SIZE=$(stat -c%s "$FILE" 2>/dev/null || stat -f%z "$FILE")
+          if [ "$SIZE" -lt 10000000 ]; then
+            echo "::error::Archive $FILE is too small ($SIZE bytes, need > 10000000)"
+            exit 1
+          fi
+
+          # Verify archive contents
+          if [[ "${{ matrix.config.archive }}" == "zip" ]]; then
+            if ! unzip -t "$FILE" >/dev/null 2>&1; then
+              echo "::error::Zip verification failed for $FILE"
+              exit 1
+            fi
+            CONTENTS=$(unzip -l "$FILE" | tail -n +4 | head -n -2 | awk '{print $NF}')
+            echo "Archive contents:"
+            echo "$CONTENTS"
+            if ! echo "$CONTENTS" | grep -q "AssetRipper.GUI.Free.exe"; then
+              echo "::error::AssetRipper.GUI.Free.exe not found in zip"
+              exit 1
+            fi
+          else
+            if ! xz -t "$FILE" >/dev/null 2>&1; then
+              echo "::error::XZ verification failed for $FILE"
+              exit 1
+            fi
+            if ! tar -tJf "$FILE" >/dev/null 2>&1; then
+              echo "::error::Tar verification failed for $FILE"
+              exit 1
+            fi
+            CONTENTS=$(tar -tJf "$FILE")
+            echo "Archive contents:"
+            echo "$CONTENTS"
+            # Check for the executable (no extension on Linux/macOS, .exe on Windows)
+            if [[ "${{ matrix.config.runtime }}" == "linux"* || "${{ matrix.config.runtime }}" == "osx"* ]]; then
+              if ! echo "$CONTENTS" | grep -q "AssetRipper.GUI.Free$"; then
+                echo "::error::AssetRipper.GUI.Free not found in tar"
+                exit 1
+              fi
+            else
+              if ! echo "$CONTENTS" | grep -q "AssetRipper.GUI.Free.exe"; then
+                echo "::error::AssetRipper.GUI.Free.exe not found in tar"
+                exit 1
+              fi
+            fi
+          fi
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: AssetRipper_${{ matrix.config.name }}
+          path: ./Source/0Bins/AssetRipper.GUI.Free/Release/${{ matrix.config.runtime }}/publish/AssetRipper_${{ matrix.config.name }}.*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download Artifacts
+        uses: actions/download-artifact@v7
+        with:
+          path: ./artifacts
+
+      - name: Verify Artifacts
+        shell: bash
+        run: |
+          ARTIFACTS=(
+            "AssetRipper_win_x64.zip"
+            "AssetRipper_win_arm64.zip"
+            "AssetRipper_linux_x64.tar.xz"
+            "AssetRipper_linux_arm64.tar.xz"
+            "AssetRipper_mac_x64.tar.xz"
+            "AssetRipper_mac_arm64.tar.xz"
+          )
+
+          for ARTIFACT in "${ARTIFACTS[@]}"; do
+            FILE="./artifacts/AssetRipper_*/*/$ARTIFACT"
+            if [ ! -s "$FILE" ]; then
+              echo "::error::Artifact $ARTIFACT missing or empty"
+              exit 1
+            fi
+
+            SIZE=$(stat -c%s "$FILE" 2>/dev/null || stat -f%z "$FILE")
+            if [ "$SIZE" -lt 10000000 ]; then
+              echo "::error::Artifact $ARTIFACT too small ($SIZE bytes)"
+              exit 1
+            fi
+
+            if [[ "$ARTIFACT" == *.zip ]]; then
+              if ! unzip -t "$FILE" >/dev/null 2>&1; then
+                echo "::error::Zip verification failed for $ARTIFACT"
+                exit 1
+              fi
+              if ! unzip -l "$FILE" | grep -q "AssetRipper.GUI.Free.exe"; then
+                echo "::error::AssetRipper.GUI.Free.exe not found in $ARTIFACT"
+                exit 1
+              fi
+            else
+              if ! xz -t "$FILE" >/dev/null 2>&1; then
+                echo "::error::XZ verification failed for $ARTIFACT"
+                exit 1
+              fi
+              if ! tar -tJf "$FILE" >/dev/null 2>&1; then
+                echo "::error::Tar verification failed for $ARTIFACT"
+                exit 1
+              fi
+              if ! tar -tJf "$FILE" | grep -q "AssetRipper.GUI.Free"; then
+                echo "::error::AssetRipper.GUI.Free not found in $ARTIFACT"
+                exit 1
+              fi
+            fi
+
+            SHA256=$(sha256sum "$FILE" | cut -d' ' -f1)
+            echo "✓ $ARTIFACT: $SIZE bytes, SHA256: $SHA256"
+          done
+
+      - name: Create Tag
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          git config user.name "theMaxifal"
+          git config user.email "theMaxifal@users.noreply.github.com"
+
+          # Check if tag exists on remote
+          if git ls-remote --tags origin "$TAG" | grep -q "refs/tags/$TAG"; then
+            echo "Tag $TAG already exists on remote. Deleting and recreating..."
+            git push origin --delete "$TAG"
+          fi
+
+          git tag "$TAG"
+          git push origin "$TAG"
+
+      - name: Create Release Notes
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          cat > release_notes.md << 'EOF'
+          Version: ${{ github.event.inputs.tag }} (based on AssetRipper 2.0.0, .NET 11, native AOT, self-contained)
+
+          Platforms/architectures:
+          - AssetRipper_win_x64.zip → Windows x64
+          - AssetRipper_win_arm64.zip → Windows ARM64
+          - AssetRipper_linux_x64.tar.xz → Linux x64
+          - AssetRipper_linux_arm64.tar.xz → Linux ARM64
+          - AssetRipper_mac_x64.tar.xz → macOS x64
+          - AssetRipper_mac_arm64.tar.xz → macOS ARM64
+
+          Launch instructions:
+          Windows — extract zip, run AssetRipper.GUI.Free.exe (a browser opens at the printed local URL);
+          Linux — `tar xJf AssetRipper_linux_<arch>.tar.xz && chmod +x AssetRipper.GUI.Free && ./AssetRipper.GUI.Free`;
+          macOS — same tar command, run ./AssetRipper.GUI.Free (note: unsigned build, Gatekeeper: right-click → Open on first launch).
+
+          Changelog: fork changes vs 2.0.0: doc commit "Clarify that AssetRipper supports global Unity" (0705fc43d). Plus: 6-platform release packaging automation.
+
+          Verification: every archive verified in CI (unzip -t / xz -t + tar -tJf + size>10MB) before the release was created.
+          EOF
+
+      - name: Create Release
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$TAG" \
+            --title "AssetRipper $TAG — theMaxifal fork" \
+            --verify \
+            --notes-file release_notes.md \
+            ./artifacts/AssetRipper_win_x64/AssetRipper_win_x64.zip \
+            ./artifacts/AssetRipper_win_arm64/AssetRipper_win_arm64.zip \
+            ./artifacts/AssetRipper_linux_x64/AssetRipper_linux_x64.tar.xz \
+            ./artifacts/AssetRipper_linux_arm64/AssetRipper_linux_arm64.tar.xz \
+            ./artifacts/AssetRipper_mac_x64/AssetRipper_mac_x64.tar.xz \
+            ./artifacts/AssetRipper_mac_arm64/AssetRipper_mac_arm64.tar.xz
+
+      - name: Verify Release
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          OUTPUT=$(gh release view "$TAG" --json isDraft,assets)
+          IS_DRAFT=$(echo "$OUTPUT" | jq -r '.isDraft')
+          ASSET_COUNT=$(echo "$OUTPUT" | jq '.assets | length')
+
+          if [ "$IS_DRAFT" = "true" ]; then
+            echo "::error::Release was created as draft"
+            exit 1
+          fi
+
+          if [ "$ASSET_COUNT" -ne 6 ]; then
+            echo "::error::Expected 6 assets, got $ASSET_COUNT"
+            exit 1
+          fi
+
+          echo "✓ Release verified: isDraft=false, assets=$ASSET_COUNT"
