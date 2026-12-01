@@ -1,37 +1,49 @@
-﻿using AssetRipper.Assets.Bundles;
+﻿using AssetRipper.Assets;
 using AssetRipper.GUI.Web.Paths;
 using AssetRipper.IO.Files;
+using AssetRipper.Text.Html;
 
 namespace AssetRipper.GUI.Web.Pages.FailedFiles;
 
 public sealed class ViewPage : DefaultPage
 {
-	public required FailedFile File { get; init; }
-	public required FailedFilePath Path { get; init; }
+    public required FailedFile FailedFile { get; init; }
+    public required FailedFilePath Path { get; init; }
 
-	public Bundle? Bundle => GameFileLoader.GameBundle.TryGetBundle(Path.BundlePath);
+    public override string GetTitle() => FailedFile.NameFixed;
 
-	public override string GetTitle() => File.NameFixed;
+    public override void WriteInnerContent(TextWriter writer)
+    {
+        new H1(writer).WithClass("mb-4").Close(FailedFile.NameFixed);
 
-	public override void WriteInnerContent(TextWriter writer)
-	{
-		new H1(writer).Close(GetTitle());
+        using (new Div(writer).WithClass("card bg-surface border border-border rounded p-4 mb-4").End())
+        {
+            new H3(writer).WithClass("mb-4 text-error").Close(Localization.FailedFiles);
 
-		if (Bundle is { } bundle)
-		{
-			new H2(writer).Close(Localization.Bundle);
-			PathLinking.WriteLink(writer, Path.BundlePath, bundle.Name);
-		}
+            using (new Table(writer).WithClass("table table-sm mb-0").End())
+            {
+                using (new Tbody(writer).End())
+                {
+                    using (new Tr(writer).End())
+                    {
+                        new Th(writer).WithClass("text-muted").Close(Localization.Path);
+                        new Td(writer).Close(FailedFile.FilePath);
+                    }
+                    using (new Tr(writer).End())
+                    {
+                        new Th(writer).WithClass("text-muted").Close(Localization.StackTrace);
+                        new Td(writer).Close(FailedFile.StackTrace);
+                    }
+                }
+            }
+        }
 
-		new H2(writer).Close(Localization.StackTrace);
-
-		string url = FailedFileAPI.GetStackTraceUrl(Path);
-
-		new Pre(writer).WithClass("bg-dark-subtle rounded-3 p-2").WithDynamicTextContent(url).Close();
-
-		using (new Div(writer).WithClass("text-center").End())
-		{
-			SaveButton.Write(writer, url, "error.txt");
-		}
-	}
+        using (new Div(writer).WithClass("d-flex justify-content-end").End())
+        {
+            new A(writer)
+                .WithClass("btn btn-primary")
+                .WithHref("/")
+                .Close(Localization.Home);
+        }
+    }
 }

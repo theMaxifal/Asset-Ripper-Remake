@@ -3,96 +3,117 @@ using AssetRipper.Assets.Collections;
 using AssetRipper.GUI.Web.Paths;
 using AssetRipper.IO.Files;
 using AssetRipper.IO.Files.ResourceFiles;
+using AssetRipper.Text.Html;
 
 namespace AssetRipper.GUI.Web.Pages.Bundles;
 
 public sealed class ViewPage : DefaultPage
 {
-	public required Bundle Bundle { get; init; }
-	public required BundlePath Path { get; init; }
+    public required Bundle Bundle { get; init; }
+    public required BundlePath Path { get; init; }
 
-	public override string GetTitle() => Bundle.Name;
+    public override string GetTitle() => Bundle.Name;
 
-	public override void WriteInnerContent(TextWriter writer)
-	{
-		new H1(writer).Close(GetTitle());
+    public override void WriteInnerContent(TextWriter writer)
+    {
+        new H1(writer).WithClass("mb-4").Close(GetTitle());
 
-		if (Bundle.Parent is not null)
-		{
-			new H2(writer).Close(Localization.Parent);
-			PathLinking.WriteLink(writer, Path.Parent, Bundle.Parent.Name);
-		}
+        // Parent bundle
+        if (Bundle.Parent is not null)
+        {
+            new H2(writer).WithClass("mb-3").Close(Localization.Parent);
+            using (new Div(writer).WithClass("card bg-surface border border-border rounded p-3 mb-4").End())
+            {
+                PathLinking.WriteLink(writer, Path.Parent, Bundle.Parent.Name);
+            }
+        }
 
-		if (Bundle.Bundles.Count > 0)
-		{
-			new H2(writer).Close(Localization.Bundles);
-			using (new Ul(writer).End())
-			{
-				(int Index, Bundle Bundle)[] bundles = Bundle.Bundles.Select((bundle, index) => (index, bundle)).ToArray();
-				Array.Sort(bundles, (a, b) => string.Compare(a.Bundle.Name, b.Bundle.Name, StringComparison.Ordinal));
-				for (int i = 0; i < bundles.Length; i++)
-				{
-					using (new Li(writer).End())
-					{
-						PathLinking.WriteLink(writer, Path.GetChild(bundles[i].Index), bundles[i].Bundle.Name);
-					}
-				}
-			}
-		}
+        // Child bundles
+        if (Bundle.Bundles.Count > 0)
+        {
+            new H2(writer).WithClass("mb-3").Close(Localization.Bundles);
+            using (new Div(writer).WithClass("card bg-surface border border-border rounded p-3 mb-4").End())
+            {
+                using (new Div(writer).WithClass("list-group list-group-flush").End())
+                {
+                    (int Index, Bundle Bundle)[] bundles = Bundle.Bundles.Select((bundle, index) => (index, bundle)).ToArray();
+                    Array.Sort(bundles, (a, b) => string.Compare(a.Bundle.Name, b.Bundle.Name, StringComparison.Ordinal));
+                    for (int i = 0; i < bundles.Length; i++)
+                    {
+                        using (new Div(writer).WithClass("list-group-item").End())
+                        {
+                            PathLinking.WriteLink(writer, Path.GetChild(bundles[i].Index), bundles[i].Bundle.Name);
+                        }
+                    }
+                }
+            }
+        }
 
-		if (Bundle.Collections.Count > 0)
-		{
-			new H2(writer).Close(Localization.Collections);
-			using (new Ul(writer).End())
-			{
-				(int Index, AssetCollection Collection)[] collections = Bundle.Collections.Select((collection, index) => (index, collection)).ToArray();
-				Array.Sort(collections, (a, b) => string.Compare(a.Collection.Name, b.Collection.Name, StringComparison.Ordinal));
-				for (int i = 0; i < collections.Length; i++)
-				{
-					AssetCollection collection = collections[i].Collection;
-					if (collection.Count > 0 || collection is SerializedAssetCollection)
-					{
-						using (new Li(writer).End())
-						{
-							PathLinking.WriteLink(writer, Path.GetCollection(collections[i].Index), collection.Name);
-						}
-					}
-				}
-			}
-		}
+        // Collections
+        if (Bundle.Collections.Count > 0)
+        {
+            new H2(writer).WithClass("mb-3").Close(Localization.Collections);
+            using (new Div(writer).WithClass("card bg-surface border border-border rounded p-3 mb-4").End())
+            {
+                using (new Div(writer).WithClass("list-group list-group-flush").End())
+                {
+                    (int Index, AssetCollection Collection)[] collections = Bundle.Collections.Select((collection, index) => (index, collection)).ToArray();
+                    Array.Sort(collections, (a, b) => string.Compare(a.Collection.Name, b.Collection.Name, StringComparison.Ordinal));
+                    for (int i = 0; i < collections.Length; i++)
+                    {
+                        AssetCollection collection = collections[i].Collection;
+                        if (collection.Count > 0 || collection is SerializedAssetCollection)
+                        {
+                            using (new Div(writer).WithClass("list-group-item").End())
+                            {
+                                PathLinking.WriteLink(writer, Path.GetCollection(collections[i].Index), collection.Name);
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
-		if (Bundle.Resources.Count > 0)
-		{
-			new H2(writer).Close(Localization.Resources);
-			using (new Ul(writer).End())
-			{
-				(int Index, ResourceFile Resource)[] resources = Bundle.Resources.Select((resource, index) => (index, resource)).ToArray();
-				Array.Sort(resources, (a, b) => string.Compare(a.Resource.Name, b.Resource.Name, StringComparison.Ordinal));
-				for (int i = 0; i < resources.Length; i++)
-				{
-					using (new Li(writer).End())
-					{
-						PathLinking.WriteLink(writer, Path.GetResource(resources[i].Index), resources[i].Resource.Name);
-					}
-				}
-			}
-		}
+        // Resources
+        if (Bundle.Resources.Count > 0)
+        {
+            new H2(writer).WithClass("mb-3").Close(Localization.Resources);
+            using (new Div(writer).WithClass("card bg-surface border border-border rounded p-3 mb-4").End())
+            {
+                using (new Div(writer).WithClass("list-group list-group-flush").End())
+                {
+                    (int Index, ResourceFile Resource)[] resources = Bundle.Resources.Select((resource, index) => (index, resource)).ToArray();
+                    Array.Sort(resources, (a, b) => string.Compare(a.Resource.Name, b.Resource.Name, StringComparison.Ordinal));
+                    for (int i = 0; i < resources.Length; i++)
+                    {
+                        using (new Div(writer).WithClass("list-group-item").End())
+                        {
+                            PathLinking.WriteLink(writer, Path.GetResource(resources[i].Index), resources[i].Resource.Name);
+                        }
+                    }
+                }
+            }
+        }
 
-		if (Bundle.FailedFiles.Count > 0)
-		{
-			new H2(writer).Close(Localization.FailedFiles);
-			using (new Ul(writer).End())
-			{
-				(int Index, FailedFile FailedFile)[] failedFiles = Bundle.FailedFiles.Select((failedFile, index) => (index, failedFile)).ToArray();
-				Array.Sort(failedFiles, (a, b) => string.Compare(a.FailedFile.NameFixed, b.FailedFile.NameFixed, StringComparison.Ordinal));
-				for (int i = 0; i < failedFiles.Length; i++)
-				{
-					using (new Li(writer).End())
-					{
-						PathLinking.WriteLink(writer, Path.GetFailedFile(failedFiles[i].Index), failedFiles[i].FailedFile.NameFixed);
-					}
-				}
-			}
-		}
-	}
+        // Failed files
+        if (Bundle.FailedFiles.Count > 0)
+        {
+            new H2(writer).WithClass("mb-3").Close(Localization.FailedFiles);
+            using (new Div(writer).WithClass("card bg-surface border border-border rounded p-3 mb-4").End())
+            {
+                using (new Div(writer).WithClass("list-group list-group-flush").End())
+                {
+                    (int Index, FailedFile FailedFile)[] failedFiles = Bundle.FailedFiles.Select((failedFile, index) => (index, failedFile)).ToArray();
+                    Array.Sort(failedFiles, (a, b) => string.Compare(a.FailedFile.NameFixed, b.FailedFile.NameFixed, StringComparison.Ordinal));
+                    for (int i = 0; i < failedFiles.Length; i++)
+                    {
+                        using (new Div(writer).WithClass("list-group-item").End())
+                        {
+                            PathLinking.WriteLink(writer, Path.GetFailedFile(failedFiles[i].Index), failedFiles[i].FailedFile.NameFixed);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

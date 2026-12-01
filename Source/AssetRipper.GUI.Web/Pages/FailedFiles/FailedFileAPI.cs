@@ -22,7 +22,7 @@ internal static class FailedFileAPI
 		context.Response.DisableCaching();
 		if (TryGetFileFromQuery(context, out FailedFile? file, out FailedFilePath path, out Task? failureTask))
 		{
-			return new ViewPage() { File = file, Path = path }.WriteToResponse(context.Response);
+			return new ViewPage() { FailedFile = file, Path = path }.WriteToResponse(context.Response);
 		}
 		else
 		{

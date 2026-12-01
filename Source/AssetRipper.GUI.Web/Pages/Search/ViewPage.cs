@@ -2,191 +2,201 @@ using AssetRipper.Assets;
 using AssetRipper.Assets.Bundles;
 using AssetRipper.Assets.Collections;
 using AssetRipper.GUI.Web.Paths;
+using AssetRipper.Text.Html;
 
 namespace AssetRipper.GUI.Web.Pages.Search;
 
 public sealed class ViewPage : DefaultPage
 {
-	public required string SearchQuery { get; init; }
+    public required string SearchQuery { get; init; }
 
-	public override string GetTitle() => $"{Localization.Search}: {SearchQuery}";
+    public override string GetTitle() => $"{Localization.Search}: {SearchQuery}";
 
-	public override void WriteInnerContent(TextWriter writer)
-	{
-		new H1(writer).Close(Localization.Search);
+    public override void WriteInnerContent(TextWriter writer)
+    {
+        new H1(writer).WithClass("mb-4").Close(Localization.Search);
 
-		// Search form
-		using (new Form(writer).WithAction(SearchAPI.Urls.View).WithMethod("get").WithClass("d-flex align-items-center mb-3").End())
-		{
-			new Input(writer)
-				.WithType("text")
-				.WithId("searchQuery")
-				.WithName(SearchAPI.Query)
-				.WithValue(SearchQuery.ToHtml())
-				.WithPlaceholder(Localization.SearchPlaceholder)
-				.WithClass("form-control me-2")
-				.WithStyle("max-width: 50%;")
-				.Close();
+        // Search form
+        using (new Form(writer).WithAction(SearchAPI.Urls.View).WithMethod("get").WithClass("d-flex align-items-center mb-5").End())
+        {
+            new Input(writer)
+                .WithType("text")
+                .WithId("searchQuery")
+                .WithName(SearchAPI.Query)
+                .WithValue(SearchQuery.ToHtml())
+                .WithPlaceholder(Localization.SearchPlaceholder)
+                .WithClass("form-control me-3 flex-grow-1")
+                .WithStyle("max-width: 50%;")
+                .Close();
 
-			new Button(writer).WithType("submit").WithClass("btn btn-primary").Close(Localization.Search);
-		}
+            new Button(writer)
+                .WithType("submit")
+                .WithClass("btn btn-primary")
+                .Close(Localization.Search);
+        }
 
-		if (string.IsNullOrWhiteSpace(SearchQuery))
-		{
-			new P(writer).Close(Localization.EnterSearchQuery);
-			return;
-		}
+        if (string.IsNullOrWhiteSpace(SearchQuery))
+        {
+            new Div(writer).WithClass("alert alert-info text-center py-5").Close(Localization.EnterSearchQuery);
+            return;
+        }
 
-		// Perform search
-		var results = PerformSearch(SearchQuery);
+        // Perform search
+        var results = PerformSearch(SearchQuery);
 
-		if (results.Count == 0)
-		{
-			new P(writer).Close(Localization.NoResultsFound);
-			return;
-		}
+        if (results.Count == 0)
+        {
+            new Div(writer).WithClass("alert alert-warning text-center py-5").Close(Localization.NoResultsFound);
+            return;
+        }
 
-		new H2(writer).Close($"{Localization.Results}: {results.Count}");
+        new H2(writer).WithClass("mb-4").Close($"{Localization.Results}: {results.Count}");
 
-		// Class filter - only show if there are multiple class types
-		var availableClasses = results.Select(r => r.Asset.ClassName).Distinct().Order(StringComparer.Ordinal).ToList();
-		if (availableClasses.Count > 1)
-		{
-			new Label(writer).WithFor("classFilter").WithClass("me-2").Close(Localization.Class);
+        // Class filter - only show if there are multiple class types
+        var availableClasses = results.Select(r => r.Asset.ClassName).Distinct().Order(StringComparer.Ordinal).ToList();
+        if (availableClasses.Count > 1)
+        {
+            using (new Div(writer).WithClass("mb-4").End())
+            {
+                new Label(writer).WithFor("classFilter").WithClass("me-2 text-muted").Close(Localization.Class);
 
-			using (new Select(writer)
-				.WithId("classFilter")
-				.WithClass("me-2")
-				.End())
-			{
-				new Option(writer)
-					.WithValue(string.Empty)
-					.Close(Localization.All);
+                using (new Select(writer)
+                    .WithId("classFilter")
+                    .WithClass("form-select")
+                    .End())
+                {
+                    new Option(writer)
+                        .WithValue(string.Empty)
+                        .Close(Localization.All);
 
-				foreach (string cn in availableClasses)
-				{
-					new Option(writer)
-						.WithValue(cn)
-						.Close(cn);
-				}
-			}
-		}
+                    foreach (string cn in availableClasses)
+                    {
+                        new Option(writer)
+                            .WithValue(cn)
+                            .Close(cn);
+                    }
+                }
+            }
+        }
 
-		// Results table
-		using (new Table(writer).WithClass("table").End())
-		{
-			using (new Thead(writer).End())
-			{
-				using (new Tr(writer).End())
-				{
-					new Th(writer).Close(Localization.PathId);
-					new Th(writer).Close(Localization.Class);
-					new Th(writer).Close(Localization.Name);
-					new Th(writer).Close(Localization.Collection);
-				}
-			}
-			using (new Tbody(writer).WithId("resultsTable").End())
-			{
-				foreach (SearchResult result in results)
-				{
-					using (new Tr(writer).WithCustomAttribute("data-class", result.Asset.ClassName).End())
-					{
-						new Td(writer).Close(result.Asset.PathID.ToString());
-						new Td(writer).Close(result.Asset.ClassName);
-						using (new Td(writer).End())
-						{
-							PathLinking.WriteLink(writer, result.Path, result.Asset.GetBestName());
-						}
-						using (new Td(writer).End())
-						{
-							PathLinking.WriteLink(writer, result.CollectionPath, result.Collection.Name);
-						}
-					}
-				}
-			}
-		}
-	}
+        // Results table
+        using (new Div(writer).WithClass("table-responsive").End())
+        {
+            using (new Table(writer).WithClass("table table-sm table-hover mb-0").End())
+            {
+                using (new Thead(writer).End())
+                {
+                    using (new Tr(writer).End())
+                    {
+                        new Th(writer).WithClass("text-muted").Close(Localization.PathId);
+                        new Th(writer).WithClass("text-muted").Close(Localization.Class);
+                        new Th(writer).WithClass("text-muted").Close(Localization.Name);
+                        new Th(writer).WithClass("text-muted").Close(Localization.Collection);
+                    }
+                }
+                using (new Tbody(writer).WithId("resultsTable").End())
+                {
+                    foreach (SearchResult result in results)
+                    {
+                        using (new Tr(writer).WithCustomAttribute("data-class", result.Asset.ClassName).End())
+                        {
+                            new Td(writer).WithClass("text-muted").Close(result.Asset.PathID.ToString());
+                            new Td(writer).WithClass("text-muted").Close(result.Asset.ClassName);
+                            using (new Td(writer).End())
+                            {
+                                PathLinking.WriteLink(writer, result.Path, result.Asset.GetBestName());
+                            }
+                            using (new Td(writer).End())
+                            {
+                                PathLinking.WriteLink(writer, result.CollectionPath, result.Collection.Name);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
-	protected override void WriteScriptReferences(TextWriter writer)
-	{
-		base.WriteScriptReferences(writer);
+    protected override void WriteScriptReferences(TextWriter writer)
+    {
+        base.WriteScriptReferences(writer);
 
-		// Add client-side filtering script
-		using (new Script(writer).End())
-		{
-			writer.Write("""
-				document.addEventListener('DOMContentLoaded', function() {
-					const classFilter = document.getElementById('classFilter');
-					if (classFilter) {
-						classFilter.addEventListener('change', function() {
-							const selectedClass = this.value;
-							const rows = document.querySelectorAll('#resultsTable tr');
-							
-							rows.forEach(function(row) {
-								const rowClass = row.getAttribute('data-class');
-								if (selectedClass === '' || rowClass === selectedClass) {
-									row.style.display = '';
-								} else {
-									row.style.display = 'none';
-								}
-							});
-						});
-					}
-				});
-				""");
-		}
-	}
+        // Add client-side filtering script
+        using (new Script(writer).End())
+        {
+            writer.Write("""
+                document.addEventListener('DOMContentLoaded', function() {
+                    const classFilter = document.getElementById('classFilter');
+                    if (classFilter) {
+                        classFilter.addEventListener('change', function() {
+                            const selectedClass = this.value;
+                            const rows = document.querySelectorAll('#resultsTable tr');
 
-	private List<SearchResult> PerformSearch(string query)
-	{
-		List<SearchResult> results = [];
-		GameBundle bundle = GameFileLoader.GameBundle;
+                            rows.forEach(function(row) {
+                                const rowClass = row.getAttribute('data-class');
+                                if (selectedClass === '' || rowClass === selectedClass) {
+                                    row.style.display = '';
+                                } else {
+                                    row.style.display = 'none';
+                                }
+                            });
+                        });
+                    }
+                });
+            """);
+        }
+    }
 
-		foreach (AssetCollection collection in bundle.FetchAssetCollections())
-		{
-			CollectionPath collectionPath = collection.GetPath();
+    private List<SearchResult> PerformSearch(string query)
+    {
+        List<SearchResult> results = [];
+        GameBundle bundle = GameFileLoader.GameBundle;
 
-			foreach (IUnityObjectBase asset in collection)
-			{
-				if (Match(asset, query))
-				{
-					results.Add(new SearchResult
-					{
-						Asset = asset,
-						Collection = collection,
-						CollectionPath = collectionPath,
-						Path = collectionPath.GetAsset(asset.PathID)
-					});
-				}
-			}
-		}
+        foreach (AssetCollection collection in bundle.FetchAssetCollections())
+        {
+            CollectionPath collectionPath = collection.GetPath();
 
-		return results;
-	}
+            foreach (IUnityObjectBase asset in collection)
+            {
+                if (Match(asset, query))
+                {
+                    results.Add(new SearchResult
+                    {
+                        Asset = asset,
+                        Collection = collection,
+                        CollectionPath = collectionPath,
+                        Path = collectionPath.GetAsset(asset.PathID)
+                    });
+                }
+            }
+        }
 
-	private static bool Match(IUnityObjectBase asset, string query)
-	{
-		// Search in asset name
-		string assetName = asset.GetBestName();
-		if (assetName.Contains(query, StringComparison.OrdinalIgnoreCase))
-		{
-			return true;
-		}
+        return results;
+    }
 
-		// Search in class name
-		if (asset.ClassName.Contains(query, StringComparison.OrdinalIgnoreCase))
-		{
-			return true;
-		}
+    private static bool Match(IUnityObjectBase asset, string query)
+    {
+        // Search in asset name
+        string assetName = asset.GetBestName();
+        if (assetName.Contains(query, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
 
-		return false;
-	}
+        // Search in class name
+        if (asset.ClassName.Contains(query, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
 
-	private struct SearchResult
-	{
-		public required IUnityObjectBase Asset { get; init; }
-		public required AssetCollection Collection { get; init; }
-		public required CollectionPath CollectionPath { get; init; }
-		public required AssetPath Path { get; init; }
-	}
+        return false;
+    }
+
+    private struct SearchResult
+    {
+        public required IUnityObjectBase Asset { get; init; }
+        public required AssetCollection Collection { get; init; }
+        public required CollectionPath CollectionPath { get; init; }
+        public required AssetPath Path { get; init; }
+    }
 }
