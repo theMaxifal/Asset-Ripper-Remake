@@ -22,8 +22,15 @@
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
-		<DebuggerSupport>false</DebuggerSupport>
+		<PublishSingleFile>true</PublishSingleFile>
+		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+		<DebugType>embedded</DebugType>
+		<DebugSymbols>true</DebugSymbols>
 	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
+		<DebuggerSupport>false</DebuggerSupport>
+		<TrimMode>link</TrimMode>
 
 	<!-- https://github.com/dotnet/runtime/issues/136007 -->
 	<ItemGroup Condition="'$(RuntimeIdentifier)' == 'osx-x64'">
