@@ -11,6 +11,9 @@ using AssetRipper.Processing.AnimatorControllers;
 using AssetRipper.Processing.Assemblies;
 using AssetRipper.Processing.AudioMixers;
 using AssetRipper.Processing.Editor;
+using AssetRipper.Processing.Meshes;
+using AssetRipper.Processing.PrefabOutlining;
+using AssetRipper.Processing.Deduplication;
 using AssetRipper.Processing.Prefabs;
 using AssetRipper.Processing.Scenes;
 using AssetRipper.Processing.ScriptableObject;
@@ -85,9 +88,14 @@ public class ExportHandler
 		yield return new AnimatorControllerProcessor();
 		yield return new AudioMixerProcessor();
 		yield return new EditorFormatProcessor(Settings.ProcessingSettings.BundledAssetsExportMode);
-		//Static mesh separation goes here
-		yield return new LightingDataProcessor();//Needs to be after static mesh separation
+		if (Settings.ProcessingSettings.EnableStaticMeshSeparation)
+			yield return new StaticMeshSeparationProcessor();
+		if (Settings.ProcessingSettings.EnableAssetDeduplication)
+			yield return new AssetDeduplicationProcessor();
+		yield return new LightingDataProcessor();
 		yield return new PrefabProcessor();
+		if (Settings.ProcessingSettings.EnablePrefabOutlining)
+			yield return new PrefabOutliningProcessor();
 		yield return new SpriteProcessor();
 		yield return new ScriptableObjectProcessor();
 	}
