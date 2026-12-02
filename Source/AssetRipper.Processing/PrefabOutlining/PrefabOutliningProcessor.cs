@@ -1,6 +1,7 @@
 using AssetRipper.Assets;
 using AssetRipper.Import.Logging;
 using AssetRipper.SourceGenerated.Classes.ClassID_1;
+using AssetRipper.SourceGenerated.Extensions;
 
 namespace AssetRipper.Processing.PrefabOutlining;
 
