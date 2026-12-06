@@ -182,7 +182,8 @@ jobs:
                 echo "::error::Tar verification failed for $ARTIFACT"
                 exit 1
               fi
-              if ! tar -tJf "$FILE" | grep -q "AssetRipper.GUI.Free"; then
+              # Disable pipefail for the grep check to avoid SIGPIPE from tar when grep exits early
+              if ! (set +o pipefail; tar -tJf "$FILE" | grep -q "AssetRipper.GUI.Free"); then
                 echo "::error::AssetRipper.GUI.Free not found in $ARTIFACT"
                 exit 1
               fi
