@@ -208,7 +208,7 @@ jobs:
           fi
 
           git tag "$TAG"
-          git push origin "$TAG"
+          gh api -X POST /repos/theMaxifal/Asset-Ripper-Remake/git/refs -f ref="refs/tags/$TAG" -f sha="${{ github.sha }}" || echo "Tag already exists"
 
       - name: Create Release Notes
         env:
