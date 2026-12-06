@@ -263,7 +263,7 @@ jobs:
 
           gh release create "$TAG" \
             --title "AssetRipper $TAG — theMaxifal fork" \
-            --verify \
+            --verify-tag \
             --notes-file release_notes.md \
             "${ASSETS[@]}"
 
