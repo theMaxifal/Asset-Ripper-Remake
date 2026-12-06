@@ -226,7 +226,12 @@ jobs:
           Linux — `tar xJf AssetRipper_linux_<arch>.tar.xz && chmod +x AssetRipper.GUI.Free && ./AssetRipper.GUI.Free`;
           macOS — same tar command, run ./AssetRipper.GUI.Free (note: unsigned build, Gatekeeper: right-click → Open on first launch).
 
-          Changelog: fork changes vs 2.0.0: doc commit "Clarify that AssetRipper supports global Unity" (0705fc43d). Plus: 6-platform release packaging automation.
+          Changelog (2.1.3):
+          - Support Unity 6000.5+: SerializedFile format versions 23-26 (external type trees, managed reference registry frame, shared subtrees) and asset bundle version 9
+          - Fix 32-bit bit width unpacking in PackedBitVector_Int32 (#2439)
+          - Fix [SerializeReference] dictionary fields being serialized (#2440)
+          - Restrict Web GUI hosts to localhost and reject cross-site requests (CSRF protection)
+          - Sync serialization notes and documentation
 
           Verification: every archive verified in CI (unzip -t / xz -t + tar -tJf + size>10MB) before the release was created.
           EOF
