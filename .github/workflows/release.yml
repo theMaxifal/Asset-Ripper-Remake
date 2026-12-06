@@ -150,8 +150,10 @@ jobs:
           )
 
           for ARTIFACT in "${ARTIFACTS[@]}"; do
-            FILE="./artifacts/AssetRipper_*/*/$ARTIFACT"
-            if [ ! -s "$FILE" ]; then
+            # Artifacts keep their internal path layout (e.g. Source/0Bins/.../publish/<name>),
+            # so locate the archive by name at any depth under the artifact folder.
+            FILE=$(find "./artifacts" -type f -name "$ARTIFACT" | head -n 1)
+            if [ -z "$FILE" ] || [ ! -s "$FILE" ]; then
               echo "::error::Artifact $ARTIFACT missing or empty"
               exit 1
             fi
@@ -241,16 +243,27 @@ jobs:
           TAG: ${{ github.event.inputs.tag }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          ASSETS=()
+          for ARTIFACT in \
+            "AssetRipper_win_x64.zip" \
+            "AssetRipper_win_arm64.zip" \
+            "AssetRipper_linux_x64.tar.xz" \
+            "AssetRipper_linux_arm64.tar.xz" \
+            "AssetRipper_mac_x64.tar.xz" \
+            "AssetRipper_mac_arm64.tar.xz"; do
+            FILE=$(find "./artifacts" -type f -name "$ARTIFACT" | head -n 1)
+            if [ -z "$FILE" ]; then
+              echo "::error::Release asset $ARTIFACT not found under ./artifacts"
+              exit 1
+            fi
+            ASSETS+=("$FILE")
+          done
+
           gh release create "$TAG" \
             --title "AssetRipper $TAG — theMaxifal fork" \
             --verify \
             --notes-file release_notes.md \
-            ./artifacts/AssetRipper_win_x64/AssetRipper_win_x64.zip \
-            ./artifacts/AssetRipper_win_arm64/AssetRipper_win_arm64.zip \
-            ./artifacts/AssetRipper_linux_x64/AssetRipper_linux_x64.tar.xz \
-            ./artifacts/AssetRipper_linux_arm64/AssetRipper_linux_arm64.tar.xz \
-            ./artifacts/AssetRipper_mac_x64/AssetRipper_mac_x64.tar.xz \
-            ./artifacts/AssetRipper_mac_arm64/AssetRipper_mac_arm64.tar.xz
+            "${ASSETS[@]}"
 
       - name: Verify Release
         env:
